@@ -1,0 +1,41 @@
+from flask import Flask, render_template, request, jsonify
+import datetime
+
+app = Flask(__name__)
+
+# In-memory database to store the latest campus facility states
+campus_facilities = {
+    "Block_A_Room_101": {"status": "Empty", "temp": 22.0, "lights": "OFF", "last_updated": "Never"},
+    "Block_B_Auditorium": {"status": "Empty", "temp": 22.0, "lights": "OFF", "last_updated": "Never"},
+    "Main_Library": {"status": "Empty", "temp": 22.0, "lights": "OFF", "last_updated": "Never"}
+}
+
+@app.route('/')
+def dashboard():
+    """Renders the central facility management dashboard."""
+    return render_template('index.html', facilities=campus_facilities)
+
+@app.route('/api/telemetry', methods=['POST'])
+def receive_telemetry():
+    """API endpoint for IoT edge sensors to report room metrics."""
+    data = request.json
+    room_id = data.get("room_id")
+    
+    if room_id in campus_facilities:
+        # Business logic: If occupied, ensure lights are ON, otherwise OFF
+        status = "Occupied" if data.get("motion_detected") else "Empty"
+        lights = "ON" if status == "Occupied" else "OFF"
+        
+        campus_facilities[room_id] = {
+            "status": status,
+            "temp": round(data.get("temperature", 22.0), 1),
+            "lights": lights,
+            "last_updated": datetime.datetime.now().strftime("%H:%M:%S")
+        }
+        return jsonify({"status": "success", "message": "Telemetry updated"}), 200
+    
+    return jsonify({"status": "error", "message": "Facility not found"}), 404
+
+if __name__ == '__main__':
+    # Run the server on port 5000
+    app.run(debug=True, port=5000)
